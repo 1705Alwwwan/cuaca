@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Cuaca</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .weather-card {
+            background: linear-gradient(135deg, #7ad7f0, #4a90e2);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+        .loading-spinner {
+            border-top-color: #3498db;
+            -webkit-animation: spin 1s linear infinite;
+            animation: spin 1s linear infinite;
+        }
+        @-webkit-keyframes spin {
+            0% { -webkit-transform: rotate(0deg); }
+            100% { -webkit-transform: rotate(360deg); }
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white rounded-2xl shadow-lg p-6 w-full max-w-md mx-auto">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">Aplikasi Cuaca</h1>
+
+        <div class="flex flex-col sm:flex-row gap-4 mb-6">
+            <input type="text" id="city-input" placeholder="Masukkan nama kota..."
+                   class="flex-1 p-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-200">
+            <button id="search-btn"
+                    class="bg-blue-600 text-white font-medium py-3 px-6 rounded-xl hover:bg-blue-700 transition-all duration-200 shadow-md">
+                Cari
+            </button>
+        </div>
+
+        <div id="loading-indicator" class="hidden flex justify-center items-center py-8">
+            <div class="loading-spinner w-8 h-8 border-4 border-gray-200 rounded-full"></div>
+        </div>
+
+        <div id="weather-info" class="hidden text-white rounded-2xl p-6 weather-card shadow-lg">
+            <h2 id="city-name" class="text-3xl font-bold mb-2"></h2>
+            <p id="date" class="text-sm mb-4"></p>
+            
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center">
+                    <img id="weather-icon" src="" alt="ikon cuaca" class="w-16 h-16 mr-2">
+                    <p id="weather-description" class="text-lg font-medium capitalize"></p>
+                </div>
+                <p id="temperature" class="text-5xl font-bold"></p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 text-sm font-medium">
+                <div class="flex items-center bg-white bg-opacity-20 p-3 rounded-lg">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                    <span>Kelembaban: <span id="humidity"></span>%</span>
+                </div>
+                <div class="flex items-center bg-white bg-opacity-20 p-3 rounded-lg">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.526a2 2 0 01-1.789-2.894l3.5-7A2 2 0 0114 10zM12 10V5m0 5a2 2 0 110 4 2 2 0 010-4z"></path></svg>
+                    <span>Kecepatan Angin: <span id="wind-speed"></span> m/s</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="error-message" class="hidden text-center text-red-600 font-medium mt-4">
+            Kota tidak ditemukan. Silakan coba lagi.
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const cityInput = document.getElementById('city-input');
+            const searchBtn = document.getElementById('search-btn');
+            const weatherInfo = document.getElementById('weather-info');
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const errorMessage = document.getElementById('error-message');
+
+            const cityNameEl = document.getElementById('city-name');
+            const dateEl = document.getElementById('date');
+            const weatherIconEl = document.getElementById('weather-icon');
+            const weatherDescriptionEl = document.getElementById('weather-description');
+            const temperatureEl = document.getElementById('temperature');
+            const humidityEl = document.getElementById('humidity');
+            const windSpeedEl = document.getElementById('wind-speed');
+
+            // Kunci API yang diperbarui.
+            // Catatan: Untuk penggunaan jangka panjang, sebaiknya Anda mendaftar dan menggunakan kunci API Anda sendiri.
+            const API_KEY = 'b2a1215b0213d2a0ae2b1574e4c29759'; 
+            const API_URL = 'https://api.openweathermap.org/data/2.5/weather';
+
+            async function fetchWeather(city) {
+                weatherInfo.classList.add('hidden');
+                errorMessage.classList.add('hidden');
+                loadingIndicator.classList.remove('hidden');
+
+                try {
+                    const response = await fetch(`${API_URL}?q=${city}&appid=${API_KEY}&units=metric&lang=id`);
+                    if (!response.ok) {
+                        if (response.status === 404) {
+                            errorMessage.classList.remove('hidden');
+                        } else {
+                            throw new Error('Terjadi kesalahan saat mengambil data.');
+                        }
+                        return;
+                    }
+                    
+                    const data = await response.json();
+                    displayWeather(data);
+
+                } catch (error) {
+                    console.error('Fetch error:', error);
+                    errorMessage.textContent = 'Gagal mengambil data. Periksa koneksi internet Anda.';
+                    errorMessage.classList.remove('hidden');
+                } finally {
+                    loadingIndicator.classList.add('hidden');
+                }
+            }
+
+            function displayWeather(data) {
+                const date = new Date();
+                const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+
+                cityNameEl.textContent = data.name + ', ' + data.sys.country;
+                dateEl.textContent = date.toLocaleDateString('id-ID', options);
+                weatherIconEl.src = `https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png`;
+                weatherDescriptionEl.textContent = data.weather[0].description;
+                temperatureEl.textContent = `${Math.round(data.main.temp)}°C`;
+                humidityEl.textContent = data.main.humidity;
+                windSpeedEl.textContent = data.wind.speed;
+
+                weatherInfo.classList.remove('hidden');
+            }
+
+            searchBtn.addEventListener('click', () => {
+                const city = cityInput.value.trim();
+                if (city) {
+                    fetchWeather(city);
+                }
+            });
+
+            cityInput.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    searchBtn.click();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
